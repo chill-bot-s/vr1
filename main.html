@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>VR Boxing Bag</title>
+
+  <style>
+    body { margin: 0; overflow: hidden; }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.152.2/examples/js/webxr/VRButton.js"></script>
+</head>
+<body>
+
+<script>
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0e0e14);
+
+  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 100);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+  document.body.appendChild(VRButton.createButton(renderer));
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
+
+  // ===== ГРУША =====
+
+  const bagRadius = 0.25;
+  const bag = new THREE.Mesh(
+    new THREE.SphereGeometry(bagRadius, 32, 32),
+    new THREE.MeshStandardMaterial({ color: 0xff4444 })
+  );
+
+  bag.position.set(0, 1.4, -1);
+  scene.add(bag);
+
+  const bagVelocity = new THREE.Vector3();
+
+  // ===== КОНТРОЛЛЕРЫ =====
+
+  function createFist() {
+    return new THREE.Mesh(
+      new THREE.SphereGeometry(0.06, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x00ffcc })
+    );
+  }
+
+  const controller1 = renderer.xr.getController(0);
+  const controller2 = renderer.xr.getController(1);
+
+  const fist1 = createFist();
+  const fist2 = createFist();
+
+  controller1.add(fist1);
+  controller2.add(fist2);
+
+  scene.add(controller1);
+  scene.add(controller2);
+
+  // позиции прошлого кадра (для силы удара)
+  const prevPos1 = new THREE.Vector3();
+  const prevPos2 = new THREE.Vector3();
+
+  // ===== КОЛЛИЗИЯ =====
+
+  function punch(controller, prevPos) {
+    const fistPos = new THREE.Vector3();
+    controller.getWorldPosition(fistPos);
+
+    const distance = fistPos.distanceTo(bag.position);
+    const hitDistance = bagRadius + 0.06;
+
+    if (distance < hitDistance) {
+      const velocity = fistPos.clone().sub(prevPos);
+      bagVelocity.add(velocity.multiplyScalar(4));
+    }
+
+    prevPos.copy(fistPos);
+  }
+
+  // ===== АНИМАЦИЯ =====
+
+  renderer.setAnimationLoop(() => {
+    punch(controller1, prevPos1);
+    punch(controller2, prevPos2);
+
+    // движение груши
+    bag.position.add(bagVelocity);
+    bagVelocity.multiplyScalar(0.92); // затухание
+
+    // возврат к центру
+    bag.position.lerp(new THREE.Vector3(0, 1.4, -1), 0.02);
+
+    renderer.render(scene, camera);
+  });
+
+</script>
+
+</body>
+</html>
+
